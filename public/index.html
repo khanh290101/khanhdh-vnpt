@@ -1,0 +1,156 @@
+<!DOCTYPE html>
+<html lang="vi">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>App Khanhdh VNPT</title>
+    <link rel="stylesheet" href="./styles.css?v=20260325-1" />
+  </head>
+  <body>
+    <div class="ambient ambient-left"></div>
+    <div class="ambient ambient-right"></div>
+
+    <div class="shell">
+      <header class="hero">
+        <div class="hero-copy">
+          <p class="eyebrow">APP-KHANHDH-VNPT</p>
+          <h1>Kho tri thức có chatbot popup</h1>
+          <p class="hero-text">
+            Lưu câu trả lời, nội dung hướng dẫn, từ khóa nhận diện và các câu hỏi mẫu. Chat popup sẽ dò câu gần đúng
+            bằng thuật toán tương tự từ Java Spring Boot sang JavaScript.
+          </p>
+          <div class="hero-tags">
+            <span>Firebase Firestore</span>
+            <span>Tìm theo từ khóa</span>
+            <span>Cosine similarity</span>
+            <span>Popup chat</span>
+          </div>
+        </div>
+
+        <div class="hero-actions">
+          <button id="newEntryBtn" class="btn btn-primary" type="button">Thêm tri thức</button>
+          <button id="exportBtn" class="btn btn-secondary" type="button">Xuất JSON</button>
+          <button id="importBtn" class="btn btn-secondary" type="button">Nhập JSON</button>
+          <input id="importInput" type="file" accept=".json,application/json" hidden />
+        </div>
+      </header>
+
+      <main class="layout">
+        <section class="overview-grid">
+          <article class="overview-card accent-card">
+            <p class="card-label">Kho dữ liệu</p>
+            <h2 id="entryCount">0 mục</h2>
+            <p class="card-copy">Mỗi mục gồm tiêu đề, từ khóa, câu hỏi mẫu, nội dung nền và câu trả lời chính.</p>
+          </article>
+          <article class="overview-card">
+            <p class="card-label">Cách hoạt động</p>
+            <p class="card-copy">
+              Chat so khớp câu hỏi với tiêu đề, từ khóa và câu hỏi mẫu; sau đó cộng điểm giao nhau và cosine similarity.
+            </p>
+          </article>
+          <article class="overview-card">
+            <p class="card-label">Gợi ý cấu trúc</p>
+            <p class="card-copy">
+              Dùng từ khóa ngắn, thêm 3-5 câu hỏi mẫu thực tế, và viết câu trả lời súc tích để bot phản hồi ổn định hơn.
+            </p>
+          </article>
+        </section>
+
+        <section class="panel">
+          <div class="panel-head">
+            <div>
+              <p class="eyebrow">Knowledge Base</p>
+              <h2>Danh sách tri thức</h2>
+              <p id="listMeta" class="panel-copy">Đang kết nối Firestore...</p>
+            </div>
+            <div class="toolbar">
+              <input id="searchInput" type="search" placeholder="Tìm theo tiêu đề, từ khóa..." autocomplete="off" />
+              <button id="clearSearchBtn" class="btn btn-ghost" type="button">Xóa lọc</button>
+            </div>
+          </div>
+
+          <div id="entryGrid" class="entry-grid"></div>
+        </section>
+      </main>
+
+      <footer class="status-bar">
+        <span id="statusText">Sẵn sàng.</span>
+      </footer>
+    </div>
+
+    <dialog id="editorDialog" class="dialog">
+      <form id="entryForm" class="dialog-card">
+        <div class="dialog-head">
+          <div>
+            <p class="eyebrow">Biên tập tri thức</p>
+            <h2 id="dialogTitle">Thêm mục mới</h2>
+            <p id="dialogMeta" class="panel-copy">Điền đủ dữ liệu để chatbot có thể tìm câu trả lời tốt hơn.</p>
+          </div>
+          <button id="closeDialogBtn" class="btn btn-ghost btn-icon" type="button">Đóng</button>
+        </div>
+
+        <div class="form-grid">
+          <label class="field field-span-2">
+            <span>Tiêu đề</span>
+            <input id="titleInput" type="text" placeholder="Ví dụ: Cách đổi mật khẩu tài khoản nội bộ" />
+          </label>
+
+          <label class="field">
+            <span>Từ khóa</span>
+            <textarea id="keywordsInput" rows="5" placeholder="mật khẩu, đổi mật khẩu, quên mật khẩu"></textarea>
+            <small>Phân tách bằng dấu phẩy hoặc xuống dòng.</small>
+          </label>
+
+          <label class="field">
+            <span>Câu hỏi mẫu</span>
+            <textarea id="questionsInput" rows="5" placeholder="Làm sao đổi mật khẩu?&#10;Tôi quên mật khẩu thì làm thế nào?"></textarea>
+            <small>Mỗi dòng là một cách người dùng có thể hỏi.</small>
+          </label>
+
+          <label class="field field-span-2">
+            <span>Câu trả lời chính</span>
+            <textarea id="answerInput" rows="6" placeholder="Bước 1... Bước 2..."></textarea>
+          </label>
+
+          <label class="field field-span-2">
+            <span>Nội dung bổ sung</span>
+            <textarea id="contentInput" rows="7" placeholder="Mô tả chi tiết, lưu ý, đường dẫn, liên hệ hỗ trợ..."></textarea>
+            <small>Nội dung này vẫn được dùng để tăng khả năng tìm khớp.</small>
+          </label>
+        </div>
+
+        <div class="editor-actions">
+          <button class="btn btn-primary" type="submit">Lưu</button>
+          <button id="copyEntryBtn" class="btn btn-secondary" type="button">Sao chép JSON</button>
+          <button id="deleteBtn" class="btn btn-danger" type="button">Xóa</button>
+          <button id="closeFooterBtn" class="btn btn-ghost" type="button">Đóng</button>
+        </div>
+      </form>
+    </dialog>
+
+    <button id="chatLauncher" class="chat-launcher" type="button" aria-label="Mở chat hỗ trợ">
+      <span>Chat hỗ trợ</span>
+    </button>
+
+    <aside id="chatWidget" class="chat-widget" aria-hidden="true">
+      <div class="chat-card">
+        <div class="chat-head">
+          <div>
+            <p class="eyebrow">Popup Chat</p>
+            <h2>Trợ lý tra cứu</h2>
+          </div>
+          <button id="closeChatBtn" class="btn btn-ghost btn-icon" type="button">Đóng</button>
+        </div>
+
+        <div id="chatMessages" class="chat-messages"></div>
+
+        <form id="chatForm" class="chat-form">
+          <textarea id="chatInput" rows="3" placeholder="Nhập câu hỏi, ví dụ: tôi muốn đổi mật khẩu"></textarea>
+          <button class="btn btn-primary" type="submit">Gửi câu hỏi</button>
+        </form>
+      </div>
+    </aside>
+
+    <script type="module" src="./app.js?v=20260325-1"></script>
+  </body>
+</html>

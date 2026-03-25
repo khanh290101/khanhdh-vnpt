@@ -11,29 +11,46 @@ service cloud.firestore {
     function isValidKnowledgeEntry() {
       return request.resource.data.keys().hasOnly([
           "title",
-          "slug",
-          "keywords",
-          "question_examples",
-          "answer",
-          "content",
+          "summary",
+          "raw_input",
+          "record_type",
+          "person_name",
+          "event_date",
+          "due_date",
+          "completed_at",
+          "status",
+          "tags",
+          "ai_source",
+          "created_at",
           "updated_at"
         ]) &&
         request.resource.data.title is string &&
         request.resource.data.title.size() > 0 &&
         request.resource.data.title.size() <= 200 &&
-        request.resource.data.slug is string &&
-        request.resource.data.slug.size() > 0 &&
-        request.resource.data.slug.size() <= 240 &&
-        request.resource.data.keywords is list &&
-        request.resource.data.question_examples is list &&
-        request.resource.data.answer is string &&
-        request.resource.data.answer.size() > 0 &&
-        request.resource.data.answer.size() <= 20000 &&
-        request.resource.data.content is string &&
-        request.resource.data.content.size() <= 50000 &&
+        request.resource.data.summary is string &&
+        request.resource.data.summary.size() <= 400 &&
+        request.resource.data.raw_input is string &&
+        request.resource.data.raw_input.size() > 0 &&
+        request.resource.data.raw_input.size() <= 20000 &&
+        request.resource.data.record_type is string &&
+        request.resource.data.record_type in ["birthday", "task", "event", "note"] &&
+        request.resource.data.person_name is string &&
+        request.resource.data.person_name.size() <= 120 &&
+        request.resource.data.event_date is string &&
+        request.resource.data.event_date.size() <= 10 &&
+        request.resource.data.due_date is string &&
+        request.resource.data.due_date.size() <= 10 &&
+        request.resource.data.completed_at is string &&
+        request.resource.data.completed_at.size() <= 10 &&
+        request.resource.data.status is string &&
+        request.resource.data.status in ["planned", "todo", "done", "info"] &&
+        request.resource.data.tags is list &&
+        request.resource.data.tags.size() <= 12 &&
+        request.resource.data.ai_source is string &&
+        request.resource.data.ai_source.size() <= 40 &&
+        request.resource.data.created_at is number &&
         request.resource.data.updated_at is number &&
-        request.resource.data.keywords.size() <= 100 &&
-        request.resource.data.question_examples.size() <= 100;
+        request.resource.data.created_at <= request.resource.data.updated_at;
     }
   }
 }

@@ -4,7 +4,7 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>App Khanhdh VNPT</title>
-    <link rel="stylesheet" href="./styles.css?v=20260325-1" />
+    <link rel="stylesheet" href="./styles.css?v=20260325-2" />
   </head>
   <body>
     <div class="ambient ambient-left"></div>
@@ -14,23 +14,23 @@
       <header class="hero">
         <div class="hero-copy">
           <p class="eyebrow">APP-KHANHDH-VNPT</p>
-          <h1>Kho tri thức có chatbot popup</h1>
+          <h1>Kho du lieu ca nhan co AI phan loai</h1>
           <p class="hero-text">
-            Lưu câu trả lời, nội dung hướng dẫn, từ khóa nhận diện và các câu hỏi mẫu. Chat popup sẽ dò câu gần đúng
-            bằng thuật toán tương tự từ Java Spring Boot sang JavaScript.
+            Nhap mot dong thong tin tu nhien nhu sinh nhat, viec can lam, viec da xong hoac su kien. App se phan loai,
+            chuan hoa va cho phep hoi lai theo thang, tuan va tu khoa lien quan.
           </p>
           <div class="hero-tags">
-            <span>Firebase Firestore</span>
-            <span>Tìm theo từ khóa</span>
-            <span>Cosine similarity</span>
-            <span>Popup chat</span>
+            <span>Nhap tu do</span>
+            <span>AI phan loai</span>
+            <span>Firestore</span>
+            <span>Chat tra cuu</span>
           </div>
         </div>
 
         <div class="hero-actions">
-          <button id="newEntryBtn" class="btn btn-primary" type="button">Thêm tri thức</button>
-          <button id="exportBtn" class="btn btn-secondary" type="button">Xuất JSON</button>
-          <button id="importBtn" class="btn btn-secondary" type="button">Nhập JSON</button>
+          <button id="newEntryBtn" class="btn btn-primary" type="button">Them ghi chu</button>
+          <button id="exportBtn" class="btn btn-secondary" type="button">Xuat JSON</button>
+          <button id="importBtn" class="btn btn-secondary" type="button">Nhap JSON</button>
           <input id="importInput" type="file" accept=".json,application/json" hidden />
         </div>
       </header>
@@ -38,34 +38,32 @@
       <main class="layout">
         <section class="overview-grid">
           <article class="overview-card accent-card">
-            <p class="card-label">Kho dữ liệu</p>
-            <h2 id="entryCount">0 mục</h2>
-            <p class="card-copy">Mỗi mục gồm tiêu đề, từ khóa, câu hỏi mẫu, nội dung nền và câu trả lời chính.</p>
+            <p class="card-label">Tong quan</p>
+            <h2 id="entryCount">0 muc</h2>
+            <p class="card-copy">Tat ca du lieu thuong nhat duoc luu tai day va co the hoi lai bang chat.</p>
           </article>
           <article class="overview-card">
-            <p class="card-label">Cách hoạt động</p>
-            <p class="card-copy">
-              Chat so khớp câu hỏi với tiêu đề, từ khóa và câu hỏi mẫu; sau đó cộng điểm giao nhau và cosine similarity.
-            </p>
+            <p class="card-label">Sinh nhat thang nay</p>
+            <h2 id="birthdayCount">0 nguoi</h2>
+            <p id="birthdayHint" class="card-copy">Chua co du lieu sinh nhat trong thang hien tai.</p>
           </article>
           <article class="overview-card">
-            <p class="card-label">Gợi ý cấu trúc</p>
-            <p class="card-copy">
-              Dùng từ khóa ngắn, thêm 3-5 câu hỏi mẫu thực tế, và viết câu trả lời súc tích để bot phản hồi ổn định hơn.
-            </p>
+            <p class="card-label">Viec da xong tuan nay</p>
+            <h2 id="completedCount">0 viec</h2>
+            <p id="completedHint" class="card-copy">Ban chua danh dau viec nao hoan thanh trong tuan nay.</p>
           </article>
         </section>
 
         <section class="panel">
           <div class="panel-head">
             <div>
-              <p class="eyebrow">Knowledge Base</p>
-              <h2>Danh sách tri thức</h2>
-              <p id="listMeta" class="panel-copy">Đang kết nối Firestore...</p>
+              <p class="eyebrow">Personal Records</p>
+              <h2>Du lieu thuong nhat</h2>
+              <p id="listMeta" class="panel-copy">Dang ket noi Firestore...</p>
             </div>
             <div class="toolbar">
-              <input id="searchInput" type="search" placeholder="Tìm theo tiêu đề, từ khóa..." autocomplete="off" />
-              <button id="clearSearchBtn" class="btn btn-ghost" type="button">Xóa lọc</button>
+              <input id="searchInput" type="search" placeholder="Tim theo noi dung, nguoi, tag..." autocomplete="off" />
+              <button id="clearSearchBtn" class="btn btn-ghost" type="button">Xoa loc</button>
             </div>
           </div>
 
@@ -74,7 +72,7 @@
       </main>
 
       <footer class="status-bar">
-        <span id="statusText">Sẵn sàng.</span>
+        <span id="statusText">San sang.</span>
       </footer>
     </div>
 
@@ -82,54 +80,96 @@
       <form id="entryForm" class="dialog-card">
         <div class="dialog-head">
           <div>
-            <p class="eyebrow">Biên tập tri thức</p>
-            <h2 id="dialogTitle">Thêm mục mới</h2>
-            <p id="dialogMeta" class="panel-copy">Điền đủ dữ liệu để chatbot có thể tìm câu trả lời tốt hơn.</p>
+            <p class="eyebrow">Nhap va phan loai</p>
+            <h2 id="dialogTitle">Them muc moi</h2>
+            <p id="dialogMeta" class="panel-copy">
+              Hay nhap mot cau tu nhien. AI se goi y loai du lieu, ngay lien quan, trang thai va tom tat.
+            </p>
           </div>
-          <button id="closeDialogBtn" class="btn btn-ghost btn-icon" type="button">Đóng</button>
+          <button id="closeDialogBtn" class="btn btn-ghost btn-icon" type="button">Dong</button>
         </div>
 
         <div class="form-grid">
           <label class="field field-span-2">
-            <span>Tiêu đề</span>
-            <input id="titleInput" type="text" placeholder="Ví dụ: Cách đổi mật khẩu tài khoản nội bộ" />
-          </label>
-
-          <label class="field">
-            <span>Từ khóa</span>
-            <textarea id="keywordsInput" rows="5" placeholder="mật khẩu, đổi mật khẩu, quên mật khẩu"></textarea>
-            <small>Phân tách bằng dấu phẩy hoặc xuống dòng.</small>
-          </label>
-
-          <label class="field">
-            <span>Câu hỏi mẫu</span>
-            <textarea id="questionsInput" rows="5" placeholder="Làm sao đổi mật khẩu?&#10;Tôi quên mật khẩu thì làm thế nào?"></textarea>
-            <small>Mỗi dòng là một cách người dùng có thể hỏi.</small>
+            <span>Noi dung goc</span>
+            <textarea
+              id="rawInput"
+              rows="5"
+              placeholder="Vi du: Sinh nhat me la 12/04&#10;Hom nay da xong bao cao tuan&#10;Tuan sau can goi anh Hung de chot hop dong"
+            ></textarea>
+            <small>Ban co the chi nhap mot dong. Cac truong ben duoi la goi y co the chinh tay.</small>
           </label>
 
           <label class="field field-span-2">
-            <span>Câu trả lời chính</span>
-            <textarea id="answerInput" rows="6" placeholder="Bước 1... Bước 2..."></textarea>
+            <span>Tieu de</span>
+            <input id="titleInput" type="text" placeholder="Neu de trong, AI se tu dat tieu de ngan gon" />
           </label>
 
           <label class="field field-span-2">
-            <span>Nội dung bổ sung</span>
-            <textarea id="contentInput" rows="7" placeholder="Mô tả chi tiết, lưu ý, đường dẫn, liên hệ hỗ trợ..."></textarea>
-            <small>Nội dung này vẫn được dùng để tăng khả năng tìm khớp.</small>
+            <span>Tom tat</span>
+            <textarea id="summaryInput" rows="3" placeholder="Tom tat ngan de xem lai nhanh"></textarea>
+          </label>
+
+          <label class="field">
+            <span>Loai du lieu</span>
+            <select id="recordTypeInput">
+              <option value="">De AI tu chon</option>
+              <option value="birthday">Sinh nhat</option>
+              <option value="task">Cong viec</option>
+              <option value="event">Su kien</option>
+              <option value="note">Ghi chu</option>
+            </select>
+          </label>
+
+          <label class="field">
+            <span>Trang thai</span>
+            <select id="statusInput">
+              <option value="">De AI tu chon</option>
+              <option value="planned">Da len lich</option>
+              <option value="todo">Can lam</option>
+              <option value="done">Da xong</option>
+              <option value="info">Thong tin</option>
+            </select>
+          </label>
+
+          <label class="field">
+            <span>Nguoi lien quan</span>
+            <input id="personNameInput" type="text" placeholder="Vi du: Me, Anh Hung" />
+          </label>
+
+          <label class="field">
+            <span>Tag</span>
+            <input id="tagsInput" type="text" placeholder="sinh nhat, gia dinh, cong viec" />
+          </label>
+
+          <label class="field">
+            <span>Ngay su kien</span>
+            <input id="eventDateInput" type="date" />
+          </label>
+
+          <label class="field">
+            <span>Han can xong</span>
+            <input id="dueDateInput" type="date" />
+          </label>
+
+          <label class="field">
+            <span>Ngay hoan thanh</span>
+            <input id="completedAtInput" type="date" />
           </label>
         </div>
 
         <div class="editor-actions">
-          <button class="btn btn-primary" type="submit">Lưu</button>
-          <button id="copyEntryBtn" class="btn btn-secondary" type="button">Sao chép JSON</button>
-          <button id="deleteBtn" class="btn btn-danger" type="button">Xóa</button>
-          <button id="closeFooterBtn" class="btn btn-ghost" type="button">Đóng</button>
+          <button class="btn btn-primary" type="submit">Luu</button>
+          <button id="classifyBtn" class="btn btn-secondary" type="button">Phan tich AI</button>
+          <button id="copyEntryBtn" class="btn btn-secondary" type="button">Sao chep JSON</button>
+          <button id="deleteBtn" class="btn btn-danger" type="button">Xoa</button>
+          <button id="closeFooterBtn" class="btn btn-ghost" type="button">Dong</button>
         </div>
       </form>
     </dialog>
 
-    <button id="chatLauncher" class="chat-launcher" type="button" aria-label="Mở chat hỗ trợ">
-      <span>Chat hỗ trợ</span>
+    <button id="chatLauncher" class="chat-launcher" type="button" aria-label="Mo chat ho tro">
+      <span>Chat ho tro</span>
     </button>
 
     <aside id="chatWidget" class="chat-widget" aria-hidden="true">
@@ -137,20 +177,24 @@
         <div class="chat-head">
           <div>
             <p class="eyebrow">Popup Chat</p>
-            <h2>Trợ lý tra cứu</h2>
+            <h2>Tro ly tra cuu</h2>
           </div>
-          <button id="closeChatBtn" class="btn btn-ghost btn-icon" type="button">Đóng</button>
+          <button id="closeChatBtn" class="btn btn-ghost btn-icon" type="button">Dong</button>
         </div>
 
         <div id="chatMessages" class="chat-messages"></div>
 
         <form id="chatForm" class="chat-form">
-          <textarea id="chatInput" rows="3" placeholder="Nhập câu hỏi, ví dụ: tôi muốn đổi mật khẩu"></textarea>
-          <button class="btn btn-primary" type="submit">Gửi câu hỏi</button>
+          <textarea
+            id="chatInput"
+            rows="3"
+            placeholder="Vi du: thang nay co nhung sinh nhat nao&#10;tuan nay da lam gi&#10;ghi chu lien quan VNPT"
+          ></textarea>
+          <button class="btn btn-primary" type="submit">Gui cau hoi</button>
         </form>
       </div>
     </aside>
 
-    <script type="module" src="./app.js?v=20260325-1"></script>
+    <script type="module" src="./app.js?v=20260325-2"></script>
   </body>
 </html>

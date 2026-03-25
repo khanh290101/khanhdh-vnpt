@@ -40,7 +40,8 @@ body {
 
 button,
 input,
-textarea {
+textarea,
+select {
   font: inherit;
 }
 
@@ -108,6 +109,7 @@ textarea {
 
 h1,
 h2,
+h3,
 p {
   margin: 0;
 }
@@ -123,7 +125,9 @@ h1 {
 .card-copy,
 .entry-meta,
 .entry-copy,
-.field small {
+.entry-raw,
+.field small,
+.message-meta {
   color: var(--muted);
   line-height: 1.65;
 }
@@ -134,15 +138,21 @@ h1 {
   font-size: 17px;
 }
 
-.hero-tags {
+.hero-tags,
+.keyword-row,
+.meta-row {
   display: flex;
   flex-wrap: wrap;
   gap: 10px;
+}
+
+.hero-tags {
   margin-top: 20px;
 }
 
 .hero-tags span,
-.keyword-chip {
+.keyword-chip,
+.meta-chip {
   display: inline-flex;
   align-items: center;
   min-height: 34px;
@@ -154,9 +164,35 @@ h1 {
   font-weight: 700;
 }
 
+.meta-chip {
+  background: rgba(31, 27, 23, 0.06);
+  color: var(--text);
+}
+
+.meta-chip.type-birthday {
+  background: rgba(217, 70, 239, 0.12);
+  color: #8b1fb5;
+}
+
+.meta-chip.type-task {
+  background: rgba(37, 99, 235, 0.12);
+  color: #1d4ed8;
+}
+
+.meta-chip.type-event {
+  background: rgba(249, 115, 22, 0.14);
+  color: #c2410c;
+}
+
+.meta-chip.type-note {
+  background: rgba(15, 118, 110, 0.12);
+  color: #0f766e;
+}
+
 .hero-actions,
 .toolbar,
-.editor-actions {
+.editor-actions,
+.entry-actions {
   display: flex;
   flex-wrap: wrap;
   gap: 10px;
@@ -213,7 +249,7 @@ h1 {
 
 .overview-grid {
   display: grid;
-  grid-template-columns: 1.2fr 1fr 1fr;
+  grid-template-columns: 1.1fr 1fr 1fr;
   gap: 16px;
   margin-bottom: 16px;
 }
@@ -253,7 +289,8 @@ h1 {
 }
 
 input,
-textarea {
+textarea,
+select {
   width: 100%;
   border: 1px solid var(--line);
   background: var(--paper-strong);
@@ -265,7 +302,8 @@ textarea {
 }
 
 input:focus,
-textarea:focus {
+textarea:focus,
+select:focus {
   border-color: rgba(154, 52, 18, 0.4);
   box-shadow: 0 0 0 4px rgba(154, 52, 18, 0.11);
 }
@@ -273,7 +311,6 @@ textarea:focus {
 textarea {
   resize: vertical;
   min-height: 132px;
-  font-family: "SFMono-Regular", "Cascadia Code", "Menlo", monospace;
   line-height: 1.55;
 }
 
@@ -305,23 +342,17 @@ textarea {
 }
 
 .entry-title {
-  font-size: 20px;
+  margin-top: 10px;
+  font-size: 22px;
   line-height: 1.2;
 }
 
-.entry-actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-}
-
-.keyword-row {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-}
-
 .entry-copy {
+  font-weight: 600;
+  color: var(--text);
+}
+
+.entry-raw {
   display: -webkit-box;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 4;
@@ -421,7 +452,7 @@ textarea {
   right: 22px;
   bottom: 92px;
   z-index: 21;
-  width: min(420px, calc(100vw - 24px));
+  width: min(440px, calc(100vw - 24px));
   opacity: 0;
   pointer-events: none;
   transform: translateY(20px) scale(0.98);
@@ -473,12 +504,6 @@ textarea {
   background: rgba(15, 118, 110, 0.1);
 }
 
-.message-meta {
-  margin-top: 8px;
-  color: var(--muted);
-  font-size: 12px;
-}
-
 .chat-form {
   display: flex;
   flex-direction: column;
@@ -509,7 +534,8 @@ textarea {
 
   .hero-actions,
   .toolbar,
-  .editor-actions {
+  .editor-actions,
+  .entry-actions {
     width: 100%;
   }
 

@@ -11,7 +11,6 @@ import {
   setDoc,
   writeBatch,
 } from "https://www.gstatic.com/firebasejs/12.11.0/firebase-firestore.js";
-import { getAI, getGenerativeModel, GoogleAIBackend } from "https://www.gstatic.com/firebasejs/12.11.0/firebase-ai.js";
 
 const firebaseConfig = {
   apiKey: "AIzaSyB3F6zoEnDIyUtiqMu1Y6gjy7ENeYYWoQg",
@@ -24,7 +23,7 @@ const firebaseConfig = {
 };
 
 const COLLECTION_NAME = "knowledge_entries";
-const AI_MODEL_NAME = "gemini-2.5-flash";
+const API_BASE = "/api";
 const MIN_CHAT_SCORE = 0.26;
 const RECORD_TYPES = new Set(["birthday", "task", "event", "note"]);
 const STATUS_TYPES = new Set(["planned", "todo", "done", "info"]);
@@ -75,29 +74,19 @@ try {
 const db = getFirestore(firebaseApp);
 const collectionRef = collection(db, COLLECTION_NAME);
 
-let aiModel = null;
-let aiCapabilityStatus = "fallback";
-
-try {
-  const ai = getAI(firebaseApp, { backend: new GoogleAIBackend() });
-  aiModel = getGenerativeModel(ai, { model: AI_MODEL_NAME });
-  aiCapabilityStatus = "ready";
-} catch {
-  aiModel = null;
-  aiCapabilityStatus = "fallback";
-}
-
 const state = {
   entries: [],
   selectedId: null,
   chatOpen: false,
   chatMessages: [],
+  routeMode: "home",
 };
 
 const refs = {};
 
 document.addEventListener("DOMContentLoaded", () => {
   bindRefs();
+  applyRouteMode();
   bindEvents();
   bootstrapUi();
 });
@@ -143,6 +132,11 @@ function bindRefs() {
   refs.chatMessages = document.getElementById("chatMessages");
   refs.chatForm = document.getElementById("chatForm");
   refs.chatInput = document.getElementById("chatInput");
+  refs.chatPage = document.getElementById("chatPage");
+  refs.chatPageMessages = document.getElementById("chatPageMessages");
+  refs.chatPageForm = document.getElementById("chatPageForm");
+  refs.chatPageInput = document.getElementById("chatPageInput");
+  refs.chatPageNewEntryBtn = document.getElementById("chatPageNewEntryBtn");
 }
 
 function bindEvents() {
@@ -162,6 +156,8 @@ function bindEvents() {
   refs.chatLauncher.addEventListener("click", toggleChat);
   refs.closeChatBtn.addEventListener("click", closeChat);
   refs.chatForm.addEventListener("submit", handleChatSubmit);
+  refs.chatPageForm.addEventListener("submit", handleChatSubmit);
+  refs.chatPageNewEntryBtn.addEventListener("click", openCreateDialog);
 
   refs.editorDialog.addEventListener("cancel", (event) => {
     event.preventDefault();
@@ -169,15 +165,21 @@ function bindEvents() {
   });
 }
 
+function applyRouteMode() {
+  const pathname = window.location.pathname.replace(/\/+$/, "") || "/";
+  state.routeMode = pathname === "/chat" ? "chat" : "home";
+  document.body.classList.toggle("route-chat", state.routeMode === "chat");
+  refs.chatPage.hidden = state.routeMode !== "chat";
+}
+
 function bootstrapUi() {
   seedWelcomeMessages();
   renderChatMessages();
   subscribeEntries();
-  if (aiCapabilityStatus === "ready") {
-    setStatus("AI da san sang cho phan loai va goi y cau tra loi.", "success");
-  } else {
-    setStatus("AI chua san sang. App se tam dung bo phan loai theo luat de van dung duoc.", "neutral");
+  if (state.routeMode === "chat") {
+    focusActiveChatInput();
   }
+  setStatus("AI đang chạy qua Genkit backend. Nếu backend chưa sẵn sàng, app sẽ tự fallback sang luật cục bộ.", "neutral");
 }
 
 function subscribeEntries() {
@@ -189,13 +191,13 @@ function subscribeEntries() {
       render();
       setStatus(
         state.entries.length
-          ? `Da dong bo ${state.entries.length} muc du lieu tu Firebase.`
-          : "Chua co du lieu nao. Hay them muc dau tien.",
+          ? `Đã đồng bộ ${state.entries.length} mục dữ liệu từ Firebase.`
+          : "Chưa có dữ liệu nào. Hãy thêm mục đầu tiên.",
         state.entries.length ? "success" : "neutral",
       );
     },
     (error) => {
-      setStatus(`Khong the ket noi Firestore: ${error.message}`, "error");
+      setStatus(`Không thể kết nối Firestore: ${error.message}`, "error");
     },
   );
 }
@@ -222,8 +224,8 @@ function normalizeEntry(entry) {
 
 function render() {
   const filteredEntries = getFilteredEntries();
-  refs.entryCount.textContent = `${state.entries.length} muc`;
-  refs.listMeta.textContent = `${filteredEntries.length} muc hien thi / ${state.entries.length} muc luu tru`;
+  refs.entryCount.textContent = `${state.entries.length} mục`;
+  refs.listMeta.textContent = `${filteredEntries.length} mục hiển thị / ${state.entries.length} mục lưu trữ`;
   renderOverview();
   renderEntryGrid(filteredEntries);
 }
@@ -232,15 +234,15 @@ function renderOverview() {
   const monthBirthdays = getBirthdaysForMonth(getCurrentDate().getMonth() + 1);
   const completedTasks = getCompletedTasksThisWeek();
 
-  refs.birthdayCount.textContent = `${monthBirthdays.length} nguoi`;
+  refs.birthdayCount.textContent = `${monthBirthdays.length} người`;
   refs.birthdayHint.textContent = monthBirthdays.length
     ? monthBirthdays.slice(0, 3).map((entry) => `${entry.person_name || entry.title} ${formatShortDate(entry.event_date)}`).join(" · ")
-    : "Chua co du lieu sinh nhat trong thang hien tai.";
+    : "Chưa có dữ liệu sinh nhật trong tháng hiện tại.";
 
-  refs.completedCount.textContent = `${completedTasks.length} viec`;
+  refs.completedCount.textContent = `${completedTasks.length} việc`;
   refs.completedHint.textContent = completedTasks.length
     ? completedTasks.slice(0, 3).map((entry) => entry.title).join(" · ")
-    : "Ban chua danh dau viec nao hoan thanh trong tuan nay.";
+    : "Bạn chưa đánh dấu việc nào hoàn thành trong tuần này.";
 }
 
 function getFilteredEntries() {
@@ -268,7 +270,7 @@ function getFilteredEntries() {
 
 function renderEntryGrid(entries) {
   if (!entries.length) {
-    refs.entryGrid.innerHTML = '<div class="empty-state">Khong co du lieu phu hop voi bo loc hien tai.</div>';
+    refs.entryGrid.innerHTML = '<div class="empty-state">Không có dữ liệu phù hợp với bộ lọc hiện tại.</div>';
     return;
   }
 
@@ -291,18 +293,18 @@ function renderEntryGrid(entries) {
                 <span class="meta-chip">${escapeHtml(statusLabel)}</span>
                 ${relevantDate ? `<span class="meta-chip">${escapeHtml(relevantDate)}</span>` : ""}
               </div>
-              <h3 class="entry-title">${escapeHtml(entry.title || "Khong co tieu de")}</h3>
-              <p class="entry-meta">${escapeHtml(entry.person_name || "Khong gan nguoi cu the")}</p>
+              <h3 class="entry-title">${escapeHtml(entry.title || "Không có tiêu đề")}</h3>
+              <p class="entry-meta">${escapeHtml(entry.person_name || "Không gắn người cụ thể")}</p>
             </div>
             <div class="entry-actions">
-              <button class="btn btn-secondary" type="button" data-action="ask" data-id="${entry.id}">Hoi</button>
-              <button class="btn btn-ghost" type="button" data-action="edit" data-id="${entry.id}">Sua</button>
-              <button class="btn btn-danger" type="button" data-action="delete" data-id="${entry.id}">Xoa</button>
+              <button class="btn btn-secondary" type="button" data-action="ask" data-id="${entry.id}">Hỏi</button>
+              <button class="btn btn-ghost" type="button" data-action="edit" data-id="${entry.id}">Sửa</button>
+              <button class="btn btn-danger" type="button" data-action="delete" data-id="${entry.id}">Xóa</button>
             </div>
           </div>
-          <p class="entry-copy">${escapeHtml(entry.summary || entry.raw_input || "Chua co tom tat.")}</p>
+          <p class="entry-copy">${escapeHtml(entry.summary || entry.raw_input || "Chưa có tóm tắt.")}</p>
           <p class="entry-raw">${escapeHtml(entry.raw_input || "")}</p>
-          <div class="keyword-row">${tagHtml || '<span class="keyword-chip">Chua co tag</span>'}</div>
+          <div class="keyword-row">${tagHtml || '<span class="keyword-chip">Chưa có tag</span>'}</div>
         </article>
       `;
     })
@@ -312,8 +314,8 @@ function renderEntryGrid(entries) {
 function openCreateDialog() {
   state.selectedId = null;
   refs.entryForm.reset();
-  refs.dialogTitle.textContent = "Them muc moi";
-  refs.dialogMeta.textContent = "Hay nhap mot thong tin tu nhien. AI se goi y cach luu tru.";
+  refs.dialogTitle.textContent = "Thêm mục mới";
+  refs.dialogMeta.textContent = "Hãy nhập một thông tin tự nhiên. AI sẽ gợi ý cách lưu trữ.";
   refs.deleteBtn.hidden = true;
   refs.copyEntryBtn.hidden = true;
   showDialog();
@@ -323,7 +325,7 @@ function openCreateDialog() {
 function openEditDialog(id) {
   const entry = getEntryById(id);
   if (!entry) {
-    setStatus("Khong tim thay muc can sua.", "error");
+    setStatus("Không tìm thấy mục cần sửa.", "error");
     return;
   }
 
@@ -338,8 +340,8 @@ function openEditDialog(id) {
   refs.eventDateInput.value = entry.event_date;
   refs.dueDateInput.value = entry.due_date;
   refs.completedAtInput.value = entry.completed_at;
-  refs.dialogTitle.textContent = "Chinh sua muc da luu";
-  refs.dialogMeta.textContent = `Dang chinh sua "${entry.title}". Ban co the sua tay hoac bam phan tich lai.`;
+  refs.dialogTitle.textContent = "Chỉnh sửa mục đã lưu";
+  refs.dialogMeta.textContent = `Đang chỉnh sửa "${entry.title}". Bạn có thể sửa tay hoặc bấm phân tích lại.`;
   refs.deleteBtn.hidden = false;
   refs.copyEntryBtn.hidden = false;
   showDialog();
@@ -361,15 +363,13 @@ function closeDialog() {
 async function classifyCurrentDraft() {
   const rawInput = refs.rawInput.value.trim();
   if (!rawInput) {
-    setStatus("Hay nhap noi dung goc truoc khi phan tich.", "error");
+    setStatus("Hãy nhập nội dung gốc trước khi phân tích.", "error");
     refs.rawInput.focus();
     return;
   }
 
   setStatus(
-    aiCapabilityStatus === "ready"
-      ? "Dang phan tich bang AI..."
-      : "AI chua san sang, dang dung bo quy tac du phong de phan loai...",
+    "Đang phân tích bằng Genkit backend...",
     "neutral",
   );
 
@@ -377,8 +377,8 @@ async function classifyCurrentDraft() {
   applyClassificationToForm(classification, false);
   setStatus(
     classification.ai_source === "gemini"
-      ? "Da dien goi y bang AI. Ban co the sua truoc khi luu."
-      : "Da dien goi y bang bo quy tac du phong. Khi bat duoc AI, ket qua se thong minh hon.",
+      ? "Đã điền gợi ý bằng Genkit backend. Bạn có thể sửa trước khi lưu."
+      : "Backend AI chưa phản hồi, app đã dùng bộ quy tắc dự phòng để bạn vẫn tiếp tục được.",
     "success",
   );
 }
@@ -388,7 +388,7 @@ async function saveEntry(event) {
 
   const rawInput = refs.rawInput.value.trim();
   if (!rawInput) {
-    setStatus("Ban can nhap noi dung goc.", "error");
+    setStatus("Bạn cần nhập nội dung gốc.", "error");
     refs.rawInput.focus();
     return;
   }
@@ -397,9 +397,7 @@ async function saveEntry(event) {
   const manualValues = readFormValues();
 
   setStatus(
-    aiCapabilityStatus === "ready"
-      ? "Dang phan tich va luu du lieu..."
-      : "Dang luu du lieu voi bo phan loai du phong...",
+    "Đang phân tích và lưu dữ liệu...",
     "neutral",
   );
 
@@ -412,9 +410,9 @@ async function saveEntry(event) {
     await setDoc(docRef, payload, { merge: true });
     state.selectedId = docRef.id;
     closeDialog();
-    setStatus(isUpdate ? `Da cap nhat "${payload.title}".` : `Da them "${payload.title}".`, "success");
+    setStatus(isUpdate ? `Đã cập nhật "${payload.title}".` : `Đã thêm "${payload.title}".`, "success");
   } catch (error) {
-    setStatus(`Khong the luu du lieu: ${error.message}`, "error");
+    setStatus(`Không thể lưu dữ liệu: ${error.message}`, "error");
   }
 }
 
@@ -474,7 +472,7 @@ async function deleteEntryById(id) {
     return;
   }
 
-  const approved = window.confirm(`Xoa muc "${entry.title}"?`);
+  const approved = window.confirm(`Xóa mục "${entry.title}"?`);
   if (!approved) {
     return;
   }
@@ -485,9 +483,9 @@ async function deleteEntryById(id) {
       state.selectedId = null;
       closeDialog();
     }
-    setStatus(`Da xoa "${entry.title}".`, "success");
+    setStatus(`Đã xóa "${entry.title}".`, "success");
   } catch (error) {
-    setStatus(`Khong the xoa du lieu: ${error.message}`, "error");
+    setStatus(`Không thể xóa dữ liệu: ${error.message}`, "error");
   }
 }
 
@@ -499,9 +497,9 @@ async function copySelectedEntry() {
 
   try {
     await navigator.clipboard.writeText(JSON.stringify(entry, null, 2));
-    setStatus(`Da sao chep JSON cua "${entry.title}".`, "success");
+    setStatus(`Đã sao chép JSON của "${entry.title}".`, "success");
   } catch (error) {
-    setStatus(`Khong the sao chep: ${error.message}`, "error");
+    setStatus(`Không thể sao chép: ${error.message}`, "error");
   }
 }
 
@@ -515,9 +513,9 @@ function exportEntries() {
     anchor.download = `personal-records-${new Date().toISOString().slice(0, 10)}.json`;
     anchor.click();
     URL.revokeObjectURL(url);
-    setStatus("Da xuat du lieu JSON.", "success");
+    setStatus("Đã xuất dữ liệu JSON.", "success");
   } catch (error) {
-    setStatus(`Khong the xuat JSON: ${error.message}`, "error");
+    setStatus(`Không thể xuất JSON: ${error.message}`, "error");
   }
 }
 
@@ -533,7 +531,7 @@ async function importEntries(event) {
     const text = await file.text();
     const parsed = JSON.parse(text);
     if (!Array.isArray(parsed)) {
-      throw new Error("File JSON phai la mot mang.");
+      throw new Error("File JSON phải là một mảng.");
     }
 
     const normalized = await Promise.all(parsed.map((entry, index) => normalizeImportedEntry(entry, index)));
@@ -543,9 +541,9 @@ async function importEntries(event) {
       batch.set(docRef, entry);
     });
     await batch.commit();
-    setStatus(`Da nhap ${normalized.length} muc tu file JSON.`, "success");
+    setStatus(`Đã nhập ${normalized.length} mục từ file JSON.`, "success");
   } catch (error) {
-    setStatus(`Khong the nhap JSON: ${error.message}`, "error");
+    setStatus(`Không thể nhập JSON: ${error.message}`, "error");
   }
 }
 
@@ -553,7 +551,7 @@ async function normalizeImportedEntry(entry, index) {
   if (entry && typeof entry === "object" && "raw_input" in entry && "record_type" in entry) {
     return {
       id: entry.id ? String(entry.id) : "",
-      title: limitText(String(entry.title || "").trim(), 180) || `Muc ${index + 1}`,
+      title: limitText(String(entry.title || "").trim(), 180) || `Mục ${index + 1}`,
       summary: limitText(String(entry.summary || "").trim(), 400),
       raw_input: String(entry.raw_input || "").trim(),
       record_type: sanitizeRecordType(entry.record_type),
@@ -580,7 +578,7 @@ async function normalizeImportedEntry(entry, index) {
     .trim();
 
   if (!rawInput) {
-    throw new Error(`Muc ${index + 1} khong co noi dung de nhap.`);
+    throw new Error(`Mục ${index + 1} không có nội dung để nhập.`);
   }
 
   const classification = await classifyRecord(rawInput);
@@ -592,14 +590,16 @@ async function normalizeImportedEntry(entry, index) {
 
 async function handleChatSubmit(event) {
   event.preventDefault();
-  const question = refs.chatInput.value.trim();
+  const input = event.currentTarget === refs.chatPageForm ? refs.chatPageInput : refs.chatInput;
+  const question = input.value.trim();
   if (!question) {
-    refs.chatInput.focus();
+    input.focus();
     return;
   }
 
   pushMessage("user", question);
   refs.chatInput.value = "";
+  refs.chatPageInput.value = "";
 
   const structuredResponse = answerStructuredQuestion(question);
   if (structuredResponse) {
@@ -611,7 +611,7 @@ async function handleChatSubmit(event) {
   if (!candidates.length) {
     pushMessage(
       "bot",
-      "Minh chua tim thay du lieu phu hop. Ban thu hoi ro hon theo ten nguoi, ngay thang hoac tu khoa lien quan.",
+      "Mình chưa tìm thấy dữ liệu phù hợp. Bạn thử hỏi rõ hơn theo tên người, ngày tháng hoặc từ khóa liên quan.",
       { source: "unknown", score: 0 },
     );
     return;
@@ -632,6 +632,8 @@ async function handleChatSubmit(event) {
     [best.summary || best.raw_input, formatEntryDetails(best)].filter(Boolean).join("\n\n"),
     { source: best.title, score: best.score },
   );
+
+  focusActiveChatInput();
 }
 
 function answerStructuredQuestion(question) {
@@ -640,10 +642,10 @@ function answerStructuredQuestion(question) {
 
   if (normalized.includes("sinh nhat") && month) {
     const birthdays = getBirthdaysForMonth(month);
-    const monthLabel = `thang ${month}`;
+    const monthLabel = `Tháng ${month}`;
     if (!birthdays.length) {
       return {
-        text: `${monthLabel} hien chua co sinh nhat nao trong kho du lieu.`,
+        text: `${monthLabel} hiện chưa có sinh nhật nào trong kho dữ liệu.`,
         meta: { source: "structured", score: 1 },
       };
     }
@@ -652,7 +654,7 @@ function answerStructuredQuestion(question) {
       .sort((left, right) => String(left.event_date).localeCompare(String(right.event_date)))
       .map((entry) => `- ${entry.person_name || entry.title}: ${formatShortDate(entry.event_date)}`);
     return {
-      text: `${monthLabel} co ${birthdays.length} sinh nhat:\n${lines.join("\n")}`,
+      text: `${monthLabel} có ${birthdays.length} sinh nhật:\n${lines.join("\n")}`,
       meta: { source: "structured", score: 1 },
     };
   }
@@ -661,7 +663,7 @@ function answerStructuredQuestion(question) {
     const tasks = getCompletedTasksThisWeek();
     if (!tasks.length) {
       return {
-        text: "Tuan nay ban chua danh dau viec nao la da xong.",
+        text: "Tuần này bạn chưa đánh dấu việc nào là đã xong.",
         meta: { source: "structured", score: 1 },
       };
     }
@@ -670,7 +672,7 @@ function answerStructuredQuestion(question) {
       .sort((left, right) => String(right.completed_at || right.updated_at).localeCompare(String(left.completed_at || left.updated_at)))
       .map((entry) => `- ${entry.title}${entry.completed_at ? ` (${formatShortDate(entry.completed_at)})` : ""}`);
     return {
-      text: `Tuan nay ban da lam xong ${tasks.length} viec:\n${lines.join("\n")}`,
+      text: `Tuần này bạn đã làm xong ${tasks.length} việc:\n${lines.join("\n")}`,
       meta: { source: "structured", score: 1 },
     };
   }
@@ -706,10 +708,6 @@ function retrieveCandidateEntries(question, entries) {
 }
 
 async function answerWithAiContext(question, candidates) {
-  if (!aiModel) {
-    return "";
-  }
-
   try {
     const contextPayload = candidates.map((entry) => ({
       title: entry.title,
@@ -724,19 +722,12 @@ async function answerWithAiContext(question, candidates) {
       tags: entry.tags,
     }));
 
-    const prompt = [
-      "Ban la tro ly tra cuu du lieu ca nhan.",
-      `Hom nay la ${todayIsoDate()}.`,
-      "Chi duoc tra loi dua tren du lieu duoc cung cap ben duoi. Khong tu them su that.",
-      "Neu du lieu khong du, hay noi ro la khong thay du lieu phu hop.",
-      "Tra loi bang tieng Viet, ngan gon, de doc.",
-      `Cau hoi: ${question}`,
-      `Du lieu: ${JSON.stringify(contextPayload)}`,
-    ].join("\n");
+    const result = await postJson("/chat", {
+      question,
+      candidates: contextPayload,
+    });
 
-    const result = await aiModel.generateContent(prompt);
-    const text = result.response.text().trim();
-    return text;
+    return String(result?.answer || "").trim();
   } catch {
     return "";
   }
@@ -744,45 +735,32 @@ async function answerWithAiContext(question, candidates) {
 
 async function classifyRecord(rawInput) {
   const heuristic = classifyHeuristically(rawInput);
-  if (!aiModel) {
-    return heuristic;
-  }
 
   try {
-    const prompt = [
-      "Ban la bo phan loai du lieu ca nhan.",
-      `Hom nay la ${todayIsoDate()}.`,
-      "Hay tra ve duy nhat mot JSON object hop le, khong markdown, khong giai thich.",
-      "Schema:",
-      JSON.stringify({
-        title: "string",
-        summary: "string",
-        record_type: "birthday | task | event | note",
-        person_name: "string",
-        event_date: "YYYY-MM-DD | ''",
-        due_date: "YYYY-MM-DD | ''",
-        completed_at: "YYYY-MM-DD | ''",
-        status: "planned | todo | done | info",
-        tags: ["string"],
-      }),
-      "Quy tac:",
-      "- birthday dung cho sinh nhat.",
-      "- task dung cho viec can lam hoac da lam xong.",
-      "- event dung cho lich hen, hop, su kien co thoi gian.",
-      "- note dung cho ghi chu thong tin chung.",
-      "- Neu co ngay dang dd/mm ma khong co nam thi dung nam hien tai.",
-      "- title ngan gon, summary 1 cau, tags 3-8 muc neu hop ly.",
-      `Noi dung nguoi dung: ${JSON.stringify(rawInput)}`,
-    ].join("\n");
-
-    const result = await aiModel.generateContent(prompt);
-    const parsed = parseJsonFromModelText(result.response.text());
-    const normalized = sanitizeClassification(parsed, heuristic);
-    normalized.ai_source = "gemini";
+    const result = await postJson("/classify", {rawInput});
+    const normalized = sanitizeClassification(result, heuristic);
+    normalized.ai_source = "genkit";
     return normalized;
   } catch {
     return heuristic;
   }
+}
+
+async function postJson(path, payload) {
+  const response = await fetch(`${API_BASE}${path}`, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify(payload),
+  });
+
+  if (!response.ok) {
+    const message = await response.text();
+    throw new Error(message || `HTTP ${response.status}`);
+  }
+
+  return response.json();
 }
 
 function classifyHeuristically(rawInput) {
@@ -908,8 +886,8 @@ function handleEntryActions(event) {
       return;
     }
     openChat();
-    refs.chatInput.value = entry.title;
-    refs.chatInput.focus();
+    setActiveChatInputValue(entry.title);
+    focusActiveChatInput();
   }
 }
 
@@ -935,13 +913,13 @@ function getCompletedTasksThisWeek() {
 
 function getRelevantDateLabel(entry) {
   if (entry.record_type === "birthday" && entry.event_date) {
-    return `Sinh nhat ${formatShortDate(entry.event_date)}`;
+    return `Sinh nhật ${formatShortDate(entry.event_date)}`;
   }
   if (entry.record_type === "task" && entry.status === "done" && entry.completed_at) {
     return `Xong ${formatShortDate(entry.completed_at)}`;
   }
   if (entry.record_type === "task" && entry.due_date) {
-    return `Han ${formatShortDate(entry.due_date)}`;
+    return `Hạn ${formatShortDate(entry.due_date)}`;
   }
   if (entry.event_date) {
     return formatShortDate(entry.event_date);
@@ -952,16 +930,16 @@ function getRelevantDateLabel(entry) {
 function formatEntryDetails(entry) {
   const lines = [];
   if (entry.person_name) {
-    lines.push(`Nguoi lien quan: ${entry.person_name}`);
+    lines.push(`Người liên quan: ${entry.person_name}`);
   }
   if (entry.event_date) {
-    lines.push(`Ngay su kien: ${formatLongDate(entry.event_date)}`);
+    lines.push(`Ngày sự kiện: ${formatLongDate(entry.event_date)}`);
   }
   if (entry.due_date) {
-    lines.push(`Han can xong: ${formatLongDate(entry.due_date)}`);
+    lines.push(`Hạn cần xong: ${formatLongDate(entry.due_date)}`);
   }
   if (entry.completed_at) {
-    lines.push(`Ngay hoan thanh: ${formatLongDate(entry.completed_at)}`);
+    lines.push(`Ngày hoàn thành: ${formatLongDate(entry.completed_at)}`);
   }
   return lines.join("\n");
 }
@@ -970,7 +948,7 @@ function seedWelcomeMessages() {
   state.chatMessages = [
     {
       role: "bot",
-      text: "Xin chao, ban co the hoi nhu: 'thang nay co nhung sinh nhat nao' hoac 'tuan nay da lam gi'.",
+      text: "Xin chào, bạn có thể hỏi như: 'tháng này có những sinh nhật nào' hoặc 'tuần này đã làm gì'.",
       meta: null,
     },
   ];
@@ -982,12 +960,12 @@ function pushMessage(role, text, meta = null) {
 }
 
 function renderChatMessages() {
-  refs.chatMessages.innerHTML = state.chatMessages
+  const markup = state.chatMessages
     .map((message) => {
       const metaText = message.meta
         ? message.meta.source === "unknown"
-          ? "Khong co du lieu vuot nguong khop"
-          : `Nguon: ${escapeHtml(message.meta.source)}${typeof message.meta.score === "number" ? ` · Diem: ${message.meta.score.toFixed(2)}` : ""}`
+          ? "Không có dữ liệu vượt ngưỡng khớp"
+          : `Nguồn: ${escapeHtml(message.meta.source)}${typeof message.meta.score === "number" ? ` · Điểm: ${message.meta.score.toFixed(2)}` : ""}`
         : "";
 
       return `
@@ -999,7 +977,10 @@ function renderChatMessages() {
     })
     .join("");
 
+  refs.chatMessages.innerHTML = markup;
+  refs.chatPageMessages.innerHTML = markup;
   refs.chatMessages.scrollTop = refs.chatMessages.scrollHeight;
+  refs.chatPageMessages.scrollTop = refs.chatPageMessages.scrollHeight;
 }
 
 function toggleChat() {
@@ -1011,16 +992,36 @@ function toggleChat() {
 }
 
 function openChat() {
+  if (state.routeMode === "chat") {
+    focusActiveChatInput();
+    return;
+  }
   state.chatOpen = true;
   refs.chatWidget.classList.add("is-open");
   refs.chatWidget.setAttribute("aria-hidden", "false");
-  refs.chatInput.focus();
+  focusActiveChatInput();
 }
 
 function closeChat() {
+  if (state.routeMode === "chat") {
+    return;
+  }
   state.chatOpen = false;
   refs.chatWidget.classList.remove("is-open");
   refs.chatWidget.setAttribute("aria-hidden", "true");
+}
+
+function getActiveChatInput() {
+  return state.routeMode === "chat" ? refs.chatPageInput : refs.chatInput;
+}
+
+function focusActiveChatInput() {
+  getActiveChatInput().focus();
+}
+
+function setActiveChatInputValue(value) {
+  refs.chatInput.value = value;
+  refs.chatPageInput.value = value;
 }
 
 function getEntryById(id) {
@@ -1046,26 +1047,26 @@ function setStatus(message, tone = "neutral") {
 function getRecordTypeLabel(type) {
   switch (type) {
     case "birthday":
-      return "Sinh nhat";
+      return "Sinh nhật";
     case "task":
-      return "Cong viec";
+      return "Công việc";
     case "event":
-      return "Su kien";
+      return "Sự kiện";
     default:
-      return "Ghi chu";
+      return "Ghi chú";
   }
 }
 
 function getStatusLabel(status) {
   switch (status) {
     case "planned":
-      return "Da len lich";
+      return "Đã lên lịch";
     case "todo":
-      return "Can lam";
+      return "Cần làm";
     case "done":
-      return "Da xong";
+      return "Đã xong";
     default:
-      return "Thong tin";
+      return "Thông tin";
   }
 }
 
@@ -1110,15 +1111,15 @@ function parseList(value) {
 function createTitleFromRaw(rawInput, recordType, personName) {
   const shortText = limitText(rawInput.replace(/\s+/g, " ").trim(), 80);
   if (recordType === "birthday") {
-    return personName ? `Sinh nhat ${personName}` : "Lich sinh nhat";
+    return personName ? `Sinh nhật ${personName}` : "Lịch sinh nhật";
   }
   if (recordType === "task") {
-    return shortText || "Cong viec can theo doi";
+    return shortText || "Công việc cần theo dõi";
   }
   if (recordType === "event") {
-    return shortText || "Su kien can nho";
+    return shortText || "Sự kiện cần nhớ";
   }
-  return shortText || "Ghi chu ca nhan";
+  return shortText || "Ghi chú cá nhân";
 }
 
 function createSummary(rawInput) {
@@ -1408,16 +1409,6 @@ function normalizeText(value) {
     .toLowerCase()
     .replace(/\s+/g, " ")
     .trim();
-}
-
-function parseJsonFromModelText(text) {
-  const content = String(text || "").trim();
-  const firstBrace = content.indexOf("{");
-  const lastBrace = content.lastIndexOf("}");
-  if (firstBrace === -1 || lastBrace === -1 || lastBrace <= firstBrace) {
-    throw new Error("Model did not return JSON.");
-  }
-  return JSON.parse(content.slice(firstBrace, lastBrace + 1));
 }
 
 function limitText(value, maxLength) {
